@@ -51,7 +51,10 @@ text := localizer.localize(i18n.LocalizeConfig{
 ```
 
 The language tag is derived from the file name. For example,
-`active.en.toml` loads `en` and `locales/pt-BR.toml` loads `pt-BR`.
+`active.en.toml` loads `en` and `locales/tr-TR.toml` loads `tr-TR`.
+
+Plural rules are currently registered for the `en`, `art` and `tr` base
+languages. Bundles reject message catalogs for other languages.
 
 ## Supported Template Subset
 
