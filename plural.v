@@ -10,6 +10,8 @@ pub enum PluralForm {
 	other
 }
 
+// PluralCount stores an exact decimal count and its fixed-width CLDR operands.
+// The n operand is evaluated from these operands and raw rather than stored as a float.
 pub struct PluralCount {
 	raw string
 	i   u64
@@ -17,9 +19,10 @@ pub struct PluralCount {
 	w   u64
 	f   u64
 	t   u64
-	c   i64
+	c   i64 // reserved for compact-decimal input; currently always zero.
 }
 
+// plural_count_int creates a plural count from a signed 64 bit integer.
 pub fn plural_count_int(value i64) PluralCount {
 	return PluralCount{
 		raw: value.str()
@@ -27,6 +30,8 @@ pub fn plural_count_int(value i64) PluralCount {
 	}
 }
 
+// plural_count_string parses plain decimal notation without an exponent.
+// Whole values must be representable by i64. Fractional operands must fit u64.
 pub fn plural_count_string(value string) !PluralCount {
 	if value == '' {
 		return error('plural count cannot be empty')
