@@ -11,15 +11,19 @@ pub enum PluralForm {
 }
 
 pub struct PluralCount {
-	raw          string
-	i            i64
-	has_fraction bool
+	raw string
+	i   u64
+	v   u64
+	w   u64
+	f   u64
+	t   u64
+	c   i64
 }
 
 pub fn plural_count_int(value i64) PluralCount {
 	return PluralCount{
 		raw: value.str()
-		i:   abs_i64(value)
+		i:   absolute_magnitude_i64(value)
 	}
 }
 
@@ -29,8 +33,8 @@ pub fn plural_count_string(value string) !PluralCount {
 	}
 
 	mut dot_seen := false
-	mut has_fraction := false
 	mut whole_digits := []u8{}
+	mut fraction_digits := []u8{}
 	for index, ch in value {
 		if ch == `-` {
 			if index != 0 {
@@ -47,7 +51,6 @@ pub fn plural_count_string(value string) !PluralCount {
 				return error('plural count must include digits before the decimal point')
 			}
 			dot_seen = true
-			has_fraction = true
 			continue
 		}
 		if ch < `0` || ch > `9` {
@@ -55,6 +58,8 @@ pub fn plural_count_string(value string) !PluralCount {
 		}
 		if !dot_seen {
 			whole_digits << u8(ch)
+		} else {
+			fraction_digits << u8(ch)
 		}
 	}
 
@@ -65,10 +70,18 @@ pub fn plural_count_string(value string) !PluralCount {
 		return error('plural count must include digits after the decimal point')
 	}
 
+	mut significant_fraction_len := fraction_digits.len
+	for significant_fraction_len > 0 && fraction_digits[significant_fraction_len - 1] == `0` {
+		significant_fraction_len--
+	}
+
 	return PluralCount{
-		raw:          value
-		i:            parse_whole_i64(whole_digits)!
-		has_fraction: has_fraction
+		raw: value
+		i:   parse_whole_magnitude(whole_digits)!
+		v:   u64(fraction_digits.len)
+		w:   u64(significant_fraction_len)
+		f:   parse_decimal_u64(fraction_digits)!
+		t:   parse_decimal_u64(fraction_digits[..significant_fraction_len])!
 	}
 }
 
@@ -98,20 +111,21 @@ pub fn plural_form_for_language(tag LanguageTag, count PluralCount) !PluralForm 
 }
 
 fn english_plural_form(count PluralCount) PluralForm {
-	if count.i == 1 && !count.has_fraction {
+	if count.i == 1 && count.v == 0 {
 		return .one
 	}
 	return .other
 }
 
-fn abs_i64(value i64) i64 {
+fn absolute_magnitude_i64(value i64) u64 {
 	if value < 0 {
-		return -value
+		// offset before negation so the minimum i64 remains representable.
+		return u64(-(value + 1)) + 1
 	}
-	return value
+	return u64(value)
 }
 
-fn parse_whole_i64(whole_digits []u8) !i64 {
+fn parse_whole_magnitude(whole_digits []u8) !u64 {
 	negative := whole_digits[0] == `-`
 	digit_start := if negative { 1 } else { 0 }
 	mut meaningful_start := digit_start
@@ -140,9 +154,21 @@ fn parse_whole_i64(whole_digits []u8) !i64 {
 		}
 	}
 
-	mut parsed := i64(0)
+	mut parsed := u64(0)
 	for i := digit_start; i < whole_digits.len; i++ {
-		digit := i64(whole_digits[i] - `0`)
+		digit := u64(whole_digits[i] - `0`)
+		parsed = parsed * 10 + digit
+	}
+	return parsed
+}
+
+fn parse_decimal_u64(digits []u8) !u64 {
+	mut parsed := u64(0)
+	for digit_byte in digits {
+		digit := u64(digit_byte - `0`)
+		if parsed > (max_u64 - digit) / 10 {
+			return error('plural count fractional digits are outside u64 range')
+		}
 		parsed = parsed * 10 + digit
 	}
 	return parsed

@@ -45,6 +45,28 @@ fn test_english_negative_string_one_is_one() {
 	assert form == .one
 }
 
+fn test_decimal_operands_preserve_visible_digits() {
+	count := plural_count_string('-1.2300') or { panic(err) }
+
+	assert count.i == 1
+	assert count.v == 4
+	assert count.w == 2
+	assert count.f == 2300
+	assert count.t == 23
+	assert count.c == 0
+}
+
+fn test_fraction_u64_boundaries() {
+	max := plural_count_string('1.18446744073709551615') or { panic(err) }
+	assert max.f == max_u64
+
+	plural_count_string('1.18446744073709551616') or {
+		assert err.msg().contains('fractional digits are outside u64 range')
+		return
+	}
+	assert false
+}
+
 fn test_turkish_always_uses_other() {
 	tag := parse_language_tag('tr') or { panic(err) }
 
@@ -86,8 +108,14 @@ fn test_i64_boundary_values_parse_successfully() {
 	max := plural_count_string('9223372036854775807') or { panic(err) }
 	min := plural_count_string('-9223372036854775808') or { panic(err) }
 
-	assert max.i == i64(9223372036854775807)
-	assert min.i == i64(-9223372036854775808)
+	assert max.i.str() == '9223372036854775807'
+	assert min.i.str() == '9223372036854775808'
+}
+
+fn test_i64_minimum_uses_absolute_magnitude() {
+	count := plural_count_int(i64(-9223372036854775807) - 1)
+
+	assert count.i.str() == '9223372036854775808'
 }
 
 fn test_i64_positive_overflow_returns_error() {
